@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useAuth } from '../../auth/AuthContext';
 import { useActions } from '../../data/actions';
 import { useAdminSync, type AdminSyncReport } from '../../data/adminSync';
+import { useDataExport } from '../../data/dataExport';
 import { useData } from '../../data/DataContext';
 import { useCollection } from '../../data/useCollection';
 import { downloadText } from '../../lib/csv';
@@ -96,6 +97,7 @@ export default function Settings() {
   const names = allInstructors(S);
   const myUid = auth.status === 'ready' ? auth.user.uid : '';
   const sync = useAdminSync(backend);
+  const dataExport = useDataExport(backend);
 
   return (
     <>
@@ -249,7 +251,7 @@ export default function Settings() {
             </table>
           </div>
         </section>
-        <SheetSyncPanel sync={sync} />
+        <SheetSyncPanel sync={sync} dataExport={dataExport} />
         <section className="panel">
           <h2>נתונים</h2>
           <p className="small">
@@ -309,14 +311,22 @@ function changeLine(r: AdminSyncReport) {
   return parts;
 }
 
-function SheetSyncPanel({ sync }: { sync: ReturnType<typeof useAdminSync> }) {
+function SheetSyncPanel({
+  sync,
+  dataExport,
+}: {
+  sync: ReturnType<typeof useAdminSync>;
+  dataExport: ReturnType<typeof useDataExport>;
+}) {
   const { state, running } = sync;
+  const ex = dataExport.state;
   if (!sync.enabled || (state.phase === 'off' && !state.configured)) return null;
   const sheetUrl =
     state.phase === 'done' ? state.report.sheetUrl : state.phase === 'error' ? state.sheetUrl : undefined;
   return (
     <section className="panel" id="sheet-sync" data-testid="sheet-sync">
-      <h2>סנכרון מנהלים עם Google Sheets</h2>
+      <h2>Google Sheets</h2>
+      <h3 className="small">מנהלים (בשני הכיוונים)</h3>
       <p className="small muted">
         רשימת המנהלים מסונכרנת בשני הכיוונים עם הגיליון. מוסיפים מייל בעמודה A בגיליון – הוא/היא מקבל/ת הרשאת מנהל;
         מוחקים שורה – הוא/היא הופך/ת למדריך/ה. שינוי תפקיד או הזמנת מנהל כאן מתעדכנים בגיליון תוך שניות. שינויים בגיליון
@@ -336,8 +346,33 @@ function SheetSyncPanel({ sync }: { sync: ReturnType<typeof useAdminSync> }) {
           </>
         ) : null}
       </div>
+      <h3 className="small">כל הנתונים (העתק לקריאה בלבד)</h3>
+      <p className="small muted">
+        בלשוניות חוגים, תלמידים, שיבוצים, מפגשים, נוכחות ומדריכים יש העתק של כל הנתונים מהאפליקציה, לסינון, חיפוש
+        ודוחות. הוא מתעדכן כמה דקות אחרי שינויים (לכל היותר פעם ב-10 דקות), כשנכנסים למסך הזה, ופעם ביום. עורכים רק
+        באפליקציה: שינויים בלשוניות האלה יימחקו בעדכון הבא.
+      </p>
+      <div className="small" role="status" data-testid="data-export-status" style={{ marginBottom: 10 }}>
+        {ex.phase === 'running' || ex.phase === 'idle' ? (
+          'מעדכן…'
+        ) : ex.phase === 'error' ? (
+          <span className="tag red">העדכון נכשל: {ex.message}</span>
+        ) : ex.phase === 'done' ? (
+          <>
+            עודכן {when(ex.report.exportedAt)}
+            {ex.report.tabs && ` · ${ex.report.tabs.map((t) => `${t.title} ${t.rows}`).join(' · ')}`}
+          </>
+        ) : null}
+      </div>
       <div className="row">
-        <button className="ghost sm" disabled={running} onClick={() => void sync.run()}>
+        <button
+          className="ghost sm"
+          disabled={running || ex.phase === 'running'}
+          onClick={() => {
+            void sync.run();
+            void dataExport.run(false);
+          }}
+        >
           סנכרון עכשיו
         </button>
         {sheetUrl && (

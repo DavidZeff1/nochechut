@@ -17,6 +17,7 @@ import type {
 import { useToast } from '../ui/Toast';
 import { isPermissionError, type WriteOp } from './backend';
 import { useData } from './DataContext';
+import { noteDataChanged } from './dataExport';
 
 const nowIso = () => new Date().toISOString();
 
@@ -34,7 +35,7 @@ export function useActions() {
       toast(isPermissionError(e) ? 'אין הרשאה לשמור – פנו למנהל/ת' : 'השמירה נכשלה, נסו שוב', { error: true });
     };
     const run = (p: Promise<void>) => {
-      p.catch(fail);
+      p.then(() => noteDataChanged(backend), fail);
       return p;
     };
 

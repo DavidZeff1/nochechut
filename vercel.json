@@ -41,6 +41,10 @@
     {
       "path": "/api/admin-sync",
       "schedule": "17 3 * * *"
+    },
+    {
+      "path": "/api/data-export",
+      "schedule": "37 3 * * *"
     }
   ]
 }

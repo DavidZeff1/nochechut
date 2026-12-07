@@ -93,3 +93,15 @@ The sync's own writes to the sheet don't fire this trigger, so it cannot loop.
 | `api/_lib/merge.ts`     | The three-way merge (pure, unit-tested in `merge.test.ts`)      |
 | `src/data/adminSync.ts` | The app side: calls the function, debounces after changes       |
 | `vercel.json`           | Daily cron; `/api/*` excluded from the SPA rewrite              |
+
+## All the data, read-only (tabs after the admins tab)
+
+`/api/data-export` copies everything into tabs of the same spreadsheet: **חוגים, תלמידים, שיבוצים, מפגשים, נוכחות, מדריכים**. This is one way only (app → sheet). Each copy replaces the tabs' contents, so edits made there are lost; the tabs carry a "warning only" protection that says so. The admins tab (the first one) is untouched by it and keeps its two-way sync.
+
+It runs:
+
+- about 15 seconds after a change in the app, but at most once every 10 minutes for these automatic runs (each copy reads every document, about 760 reads, and Firebase's free plan allows 50,000 a day). A change made while the 10-minute gap is running is copied when the gap ends, as long as the app stays open; otherwise by the next run below;
+- when an admin opens Settings (same 10-minute rule), and on “סנכרון עכשיו” (always);
+- once a day by Vercel Cron (03:37 UTC).
+
+Any signed-in staff member may trigger it; it needs no extra setup beyond the admin sync above.

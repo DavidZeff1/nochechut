@@ -85,12 +85,11 @@ async function sheetsToken(sa: ServiceAccount) {
   return body.access_token;
 }
 
-export function googleSheet(cfg: SyncConfig): SheetIO {
+/** A caller for the Sheets API on this spreadsheet, with readable errors. */
+export function sheetsRequest(cfg: SyncConfig) {
   const base = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(cfg.sheetId)}`;
-  let tab = cfg.sheetTab;
-
-  const call = async (url: string, init: RequestInit = {}) => {
-    const res = await fetch(url, {
+  const call = async (path: string, init: RequestInit = {}) => {
+    const res = await fetch(base + path, {
       ...init,
       headers: { authorization: `Bearer ${await sheetsToken(cfg.serviceAccount)}`, 'content-type': 'application/json' },
     });
@@ -106,9 +105,16 @@ export function googleSheet(cfg: SyncConfig): SheetIO {
     }
     return body;
   };
+  return call;
+}
+
+export function googleSheet(cfg: SyncConfig): SheetIO {
+  const call = sheetsRequest(cfg);
+  let tab = cfg.sheetTab;
+
   const range = async (a1: string) => {
     if (!tab) {
-      const meta = (await call(`${base}?fields=sheets.properties.title`)) as {
+      const meta = (await call(`?fields=sheets.properties.title`)) as {
         sheets?: { properties: { title: string } }[];
       };
       tab = meta.sheets?.[0]?.properties.title || 'Sheet1';
@@ -118,11 +124,11 @@ export function googleSheet(cfg: SyncConfig): SheetIO {
 
   return {
     async read() {
-      const body = (await call(`${base}/values/${await range('A2:C')}`)) as { values?: unknown[][] };
+      const body = (await call(`/values/${await range('A2:C')}`)) as { values?: unknown[][] };
       return body.values || [];
     },
     async write(values) {
-      await call(`${base}/values/${await range(`A1:C${values.length}`)}?valueInputOption=RAW`, {
+      await call(`/values/${await range(`A1:C${values.length}`)}?valueInputOption=RAW`, {
         method: 'PUT',
         body: JSON.stringify({ values }),
       });
@@ -297,14 +303,20 @@ const sameSecret = (a: string, b: string) => {
  * `Bearer <CRON_SECRET>`, or a signed-in admin of the app with `Bearer <Firebase ID token>`.
  * Returns who it is, or null.
  */
-export async function authorize(app: App, cfg: SyncConfig, authHeader: string | null): Promise<string | null> {
+export async function authorize(
+  app: App,
+  cfg: SyncConfig,
+  authHeader: string | null,
+  /** Also let instructors in (for calls that only copy data out, never change it). */
+  allowInstructors = false,
+): Promise<string | null> {
   const token = authHeader?.match(/^Bearer\s+(.+)$/i)?.[1]?.trim();
   if (!token) return null;
   if (cfg.cronSecret && sameSecret(token, cfg.cronSecret)) return 'scheduled';
   try {
     const { uid, email } = await verifyIdToken(token, cfg.serviceAccount.project_id);
     const me = (await getFirestore(app).doc(`users/${uid}`).get()).data() as UserDoc | undefined;
-    return me?.role === 'admin' ? email || uid : null;
+    return me?.role === 'admin' || (allowInstructors && me?.role === 'instructor') ? email || uid : null;
   } catch {
     return null;
   }
