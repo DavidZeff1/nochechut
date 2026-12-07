@@ -117,5 +117,6 @@ export function createFirebaseBackend(): Backend {
       return true;
     },
     signOut: () => signOut(auth),
+    getIdToken: async () => (auth.currentUser ? auth.currentUser.getIdToken() : null),
   };
 }

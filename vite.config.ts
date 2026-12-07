@@ -25,6 +25,7 @@ export default defineConfig({
       },
       workbox: {
         navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/api\//],
         globPatterns: ['**/*.{js,css,html,webp,png,svg,woff2}'],
         // The guide's screenshots load when the guide is opened, not with the app install.
         globIgnores: ['guide/**'],
@@ -45,5 +46,5 @@ export default defineConfig({
   ],
   // Firebase (Firestore + Auth + Storage) is most of the main bundle; it is cached by the service worker after the first visit.
   build: { chunkSizeWarningLimit: 1100 },
-  test: { environment: 'node', include: ['src/**/*.test.ts'] },
+  test: { environment: 'node', include: ['src/**/*.test.ts', 'api/**/*.test.ts'] },
 });

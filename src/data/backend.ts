@@ -43,6 +43,8 @@ export interface Backend {
   sendSignInLink(email: string): Promise<void>;
   completeSignInLink(): Promise<boolean>;
   signOut(): Promise<void>;
+  /** The signed-in user's ID token, for calls to the app's own server functions (Firebase only). */
+  getIdToken?(): Promise<string | null>;
   /** Demo only: switch between the admin and instructor views, or the screens before access. */
   setDemoRole?(view: DemoView): void;
 }

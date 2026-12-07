@@ -23,7 +23,7 @@ Opens on http://localhost:5173 with invented data kept in the browser (`localSto
 | Admin      | `/admin/course/:id`                     | Full register (click a cell to fix it), students, split course, links for instructors, CSV / copy-to-Excel.      |
 | Admin      | `/admin/session/:id/:yyyymmdd`          | Same marking screen, for any date.                                                                               |
 | Admin      | `/admin/students`, `/admin/student/:id` | Search, per-student history across courses, enrol in more courses.                                               |
-| Admin      | `/admin/settings`                       | Invite instructors/admins, change roles, download a full JSON backup.                                            |
+| Admin      | `/admin/settings`                       | Invite instructors/admins, change roles, sync admins with Google Sheets, JSON backup.                            |
 
 Old `#course-…` links from the previous version redirect to the new paths.
 
@@ -76,6 +76,10 @@ npm run import -- export.json --credentials path/to/key.json         # writes
 ```
 
 Running it again is safe: ids are kept and documents are merged.
+
+### Admin list ⇄ Google Sheet
+
+On Vercel, the admin emails sync both ways with a Google Sheet: add an email in the sheet to make someone an admin, delete it to make them an instructor, and role changes in the app show up in the sheet. Setup (a service account, three Vercel environment variables) and the rules are in [docs/admin-sheet-sync.md](docs/admin-sheet-sync.md).
 
 ### Automatic deploys
 

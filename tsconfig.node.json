@@ -11,5 +11,5 @@
     "isolatedModules": true,
     "noEmit": true
   },
-  "include": ["vite.config.ts", "playwright.config.ts", "scripts", "tests"]
+  "include": ["vite.config.ts", "playwright.config.ts", "scripts", "tests", "api"]
 }

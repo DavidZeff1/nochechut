@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useAuth } from '../../auth/AuthContext';
 import { useActions } from '../../data/actions';
+import { useAdminSync, type AdminSyncReport } from '../../data/adminSync';
 import { useData } from '../../data/DataContext';
 import { useCollection } from '../../data/useCollection';
 import { downloadText } from '../../lib/csv';
@@ -19,7 +20,17 @@ const when = (iso?: string) => {
     : `${d.getDate()}/${d.getMonth() + 1} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
 
-function RequestRow({ req, users, me }: { req: AccessRequest; users: Record<string, UserProfile>; me: string }) {
+function RequestRow({
+  req,
+  users,
+  me,
+  onApproved,
+}: {
+  req: AccessRequest;
+  users: Record<string, UserProfile>;
+  me: string;
+  onApproved: () => void;
+}) {
   const actions = useActions();
   const [role, setRole] = useState<Role>(req.role);
   const existing = Object.values(users).find((u) => u.email?.toLowerCase() === req.email.toLowerCase());
@@ -48,7 +59,9 @@ function RequestRow({ req, users, me }: { req: AccessRequest; users: Record<stri
         </select>
         <button
           className="pri sm"
-          onClick={() => actions.approveRequest(req, role, req.instructorName || '', users, me)}
+          onClick={() =>
+            actions.approveRequest(req, role, req.instructorName || '', users, me).then(onApproved, () => {})
+          }
         >
           אישור
         </button>
@@ -82,6 +95,7 @@ export default function Settings() {
   const [removeInvite, setRemoveInvite] = useState<string | null>(null);
   const names = allInstructors(S);
   const myUid = auth.status === 'ready' ? auth.user.uid : '';
+  const sync = useAdminSync(backend);
 
   return (
     <>
@@ -96,7 +110,7 @@ export default function Settings() {
           {pendingReqs.length ? (
             <ul className="reqs">
               {pendingReqs.map((r) => (
-                <RequestRow key={r.email} req={r} users={users} me={me} />
+                <RequestRow key={r.email} req={r} users={users} me={me} onApproved={sync.schedule} />
               ))}
             </ul>
           ) : (
@@ -134,7 +148,7 @@ export default function Settings() {
               e.preventDefault();
               const em = email.trim().toLowerCase();
               if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) return setMsg('כתובת מייל לא תקינה');
-              actions.invite(em, role, role === 'instructor' ? name.trim() : '');
+              actions.invite(em, role, role === 'instructor' ? name.trim() : '').then(sync.schedule, () => {});
               setEmail('');
               setName('');
               setMsg(`נשלחה הזמנה ל-${em}. שלחו לה/לו את כתובת האפליקציה.`);
@@ -196,7 +210,9 @@ export default function Settings() {
                       <select
                         value={u.role}
                         disabled={uid === myUid}
-                        onChange={(e) => actions.updateUser(uid, { role: e.target.value as Role })}
+                        onChange={(e) =>
+                          actions.updateUser(uid, { role: e.target.value as Role }).then(sync.schedule, () => {})
+                        }
                         aria-label={`תפקיד של ${u.email}`}
                       >
                         <option value="instructor">{ROLE_LABEL.instructor}</option>
@@ -233,6 +249,7 @@ export default function Settings() {
             </table>
           </div>
         </section>
+        <SheetSyncPanel sync={sync} />
         <section className="panel">
           <h2>נתונים</h2>
           <p className="small">
@@ -274,10 +291,61 @@ export default function Settings() {
           text={`לבטל את ההזמנה של ${removeInvite}?`}
           okText="ביטול הזמנה"
           danger
-          onOk={() => actions.deleteInvite(removeInvite)}
+          onOk={() => actions.deleteInvite(removeInvite).then(sync.schedule, () => {})}
           onClose={() => setRemoveInvite(null)}
         />
       )}
     </>
+  );
+}
+
+function changeLine(r: AdminSyncReport) {
+  const parts: string[] = [];
+  if (r.promoteInApp.length) parts.push(`קיבלו הרשאת מנהל: ${r.promoteInApp.join(', ')}`);
+  if (r.demoteInApp.length) parts.push(`הפכו למדריכים: ${r.demoteInApp.join(', ')}`);
+  if (r.addToSheet.length) parts.push(`נוספו לגיליון: ${r.addToSheet.join(', ')}`);
+  if (r.removeFromSheet.length) parts.push(`הוסרו מהגיליון: ${r.removeFromSheet.join(', ')}`);
+  if (r.refilledEmptySheet) parts.push('הגיליון היה ריק ומולא מחדש מהאפליקציה');
+  return parts;
+}
+
+function SheetSyncPanel({ sync }: { sync: ReturnType<typeof useAdminSync> }) {
+  const { state, running } = sync;
+  if (!sync.enabled || (state.phase === 'off' && !state.configured)) return null;
+  const sheetUrl =
+    state.phase === 'done' ? state.report.sheetUrl : state.phase === 'error' ? state.sheetUrl : undefined;
+  return (
+    <section className="panel" id="sheet-sync" data-testid="sheet-sync">
+      <h2>סנכרון מנהלים עם Google Sheets</h2>
+      <p className="small muted">
+        רשימת המנהלים מסונכרנת בשני הכיוונים עם הגיליון. מוסיפים מייל בעמודה A בגיליון – הוא/היא מקבל/ת הרשאת מנהל;
+        מוחקים שורה – הוא/היא הופך/ת למדריך/ה. שינוי תפקיד או הזמנת מנהל כאן מתעדכנים בגיליון תוך שניות. שינויים בגיליון
+        נקלטים כשנכנסים למסך הזה, בלחיצה על &quot;סנכרון עכשיו&quot;, ופעם ביום אוטומטית.
+      </p>
+      <div className="small" role="status" style={{ marginBottom: 10 }}>
+        {running || state.phase === 'running' || state.phase === 'idle' ? (
+          'מסנכרן…'
+        ) : state.phase === 'error' ? (
+          <span className="tag red">הסנכרון נכשל: {state.message}</span>
+        ) : state.phase === 'done' ? (
+          <>
+            סונכרן {when(state.report.syncedAt)} · {state.report.admins.length} מנהלים
+            {changeLine(state.report).map((l) => (
+              <div key={l}>{l}</div>
+            ))}
+          </>
+        ) : null}
+      </div>
+      <div className="row">
+        <button className="ghost sm" disabled={running} onClick={() => void sync.run()}>
+          סנכרון עכשיו
+        </button>
+        {sheetUrl && (
+          <a className="ghost sm btn" href={sheetUrl} target="_blank" rel="noreferrer">
+            פתיחת הגיליון
+          </a>
+        )}
+      </div>
+    </section>
   );
 }
