@@ -1,12 +1,11 @@
 /**
  * Server side of the admin ⇄ Google Sheet sync: reads both sides, merges them (merge.ts) and
- * writes the result back to both. Runs in the Vercel function api/admin-sync.ts and in
- * scripts/sync-admins.ts.
+ * writes the result back to both. Runs in the Vercel function api/admin-sync.ts.
  */
 import { createSign, timingSafeEqual } from 'node:crypto';
 import { cert, getApp, getApps, initializeApp, type App } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore, type Firestore } from 'firebase-admin/firestore';
+import { verifyIdToken } from './idToken.js';
 import { mergeAdmins, normEmail, readSheetRows, sheetValues, STATUS, type MergeResult } from './merge.js';
 
 export interface ServiceAccount {
@@ -303,7 +302,7 @@ export async function authorize(app: App, cfg: SyncConfig, authHeader: string | 
   if (!token) return null;
   if (cfg.cronSecret && sameSecret(token, cfg.cronSecret)) return 'scheduled';
   try {
-    const { uid, email } = await getAuth(app).verifyIdToken(token);
+    const { uid, email } = await verifyIdToken(token, cfg.serviceAccount.project_id);
     const me = (await getFirestore(app).doc(`users/${uid}`).get()).data() as UserDoc | undefined;
     return me?.role === 'admin' ? email || uid : null;
   } catch {

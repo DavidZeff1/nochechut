@@ -69,7 +69,12 @@ describe('sheet rows', () => {
   });
 
   it('writes header, admins, invalid rows, and blanks over leftover rows', () => {
-    const v = sheetValues(['a@x.com'], () => ({ name: 'Dana', status: STATUS.active }), [{ email: 'oops', name: '' }], 4);
+    const v = sheetValues(
+      ['a@x.com'],
+      () => ({ name: 'Dana', status: STATUS.active }),
+      [{ email: 'oops', name: '' }],
+      4,
+    );
     expect(v).toHaveLength(5);
     expect(v[1]).toEqual(['a@x.com', 'Dana', STATUS.active]);
     expect(v[2]).toEqual(['oops', '', STATUS.invalid]);
