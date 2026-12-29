@@ -1,5 +1,6 @@
 import { compact, dayName, dm } from './dates';
-import { normPhone } from './format';
+import { fmtPhone, normPhone } from './format';
+import type { Student } from './types';
 
 /** An Israeli number as WhatsApp wants it (972XXXXXXXXX), or '' when it isn't a usable number. */
 export function waNumber(phone?: string) {
@@ -29,3 +30,16 @@ export function parentText(mother: string | undefined, child: string, course: st
   const hi = mother ? `שלום ${firstName(mother)}` : 'שלום';
   return `${hi}, כאן מגרעין אומץ עכו. שמנו לב ש${child} לא הגיע/ה לחוג ${course} בפעמים האחרונות. רצינו לשאול שהכול בסדר, ונשמח לראות אותו/ה שוב!`;
 }
+
+/** Opening line for an instructor writing to a parent from the course screen. */
+export function parentHelloText(mother: string | undefined, course: string) {
+  const hi = mother ? `שלום ${firstName(mother)}` : 'שלום';
+  return `${hi}, כאן מחוג ${course} בגרעין אומץ עכו. `;
+}
+
+/** Lines for copying the whole list, e.g. into a WhatsApp group or a note. */
+export const parentsListText = (course: string, students: Pick<Student, 'name' | 'mother' | 'phone'>[]) =>
+  [
+    `טלפונים של ההורים – ${course}`,
+    ...students.map((s) => [s.name, s.mother, fmtPhone(s.phone) || 'אין טלפון'].filter(Boolean).join(' · ')),
+  ].join('\n');

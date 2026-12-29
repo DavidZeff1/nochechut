@@ -88,6 +88,47 @@ test.describe('instructor', () => {
     await expect(page.getByLabel('תאריך המפגש')).toBeHidden();
   });
 
+  test('sees the parents of the class: call, WhatsApp, and the whole list', async ({ page }) => {
+    await open(page, '/course/c01');
+    const first = rows(page).first();
+    await first.getByRole('button', { name: /^טלפון ההורים של/ }).click();
+    const card = page.getByRole('dialog');
+    await expect(card.getByTestId('parent-contact')).toBeVisible();
+    await expect(card.getByRole('link', { name: /התקשרות/ })).toHaveAttribute('href', /^tel:05\d{8}$/);
+    await expect(card.getByRole('link', { name: 'וואטסאפ' })).toHaveAttribute(
+      'href',
+      /^https:\/\/wa\.me\/9725\d{8}\?text=/,
+    );
+    await card.getByRole('button', { name: 'סגירה' }).click();
+    await expect(card).toBeHidden();
+
+    await page.getByRole('button', { name: 'טלפונים של ההורים' }).click();
+    const list = page.getByTestId('parents-list');
+    await expect(list.locator('li')).toHaveCount(
+      await rows(page)
+        .filter({ hasNot: page.locator('.tag.red') })
+        .count(),
+    );
+    await expect(list.locator('a.tel').first()).toHaveAttribute('href', /^tel:/);
+    await noHorizontalScroll(page);
+  });
+
+  test("doesn't see parents' phones in another instructor's class; an admin does", async ({ page }) => {
+    // The demo instructor is linked to שרית, who teaches c01 and c05 but not c02.
+    await open(page, '/course/c02');
+    await expect(rows(page).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /^טלפון ההורים של/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'טלפונים של ההורים' })).toHaveCount(0);
+
+    await page.evaluate(() => localStorage.setItem('demo-role', 'admin'));
+    await page.goto('/admin/session/c02/20261227');
+    await expect(
+      rows(page)
+        .first()
+        .getByRole('button', { name: /^טלפון ההורים של/ }),
+    ).toBeVisible();
+  });
+
   test('old hash links still work', async ({ page }) => {
     await open(page, '/#course-c02');
     await expect(page).toHaveURL(/\/course\/c02$/);

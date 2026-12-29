@@ -23,6 +23,7 @@ import { CourseImage } from '../ui/CourseImage';
 import { CheckIcon, CrossIcon } from '../ui/Icons';
 import { CopyFallbackModal, Modal } from '../ui/Modal';
 import { copyToClipboard, useToast } from '../ui/Toast';
+import { ParentModal, ParentsListModal } from './ParentContacts';
 
 /** Date chosen per course during this visit, for undated links. */
 const rememberedDate: Record<string, string> = {};
@@ -179,6 +180,8 @@ export function SessionView({ admin = false }: { admin?: boolean }) {
   const [adding, setAdding] = useState(false);
   const [noteDlg, setNoteDlg] = useState(false);
   const [copyText, setCopyText] = useState<string | null>(null);
+  const [parentOf, setParentOf] = useState<string | null>(null);
+  const [parentsDlg, setParentsDlg] = useState(false);
   // Instructors on a phone see only the recent-date chips until they ask for more.
   const [moreDates, setMoreDates] = useState(false);
   const foldDates = !admin && !moreDates;
@@ -218,6 +221,13 @@ export function SessionView({ admin = false }: { admin?: boolean }) {
     );
 
   const readOnly = auth.status !== 'ready';
+  // Parents' phone numbers: admins, and instructors whose account is linked to one of this
+  // course's instructors. Others (a substitute, an unlinked account) don't see them.
+  const myName = auth.status === 'ready' ? auth.profile.instructorName || '' : '';
+  const seesParents =
+    admin ||
+    (auth.status === 'ready' && auth.profile.role === 'admin') ||
+    (!!myName && (c.instructors || []).includes(myName));
   const ses = S.sessions[sessId(cid, date)];
   const recs = Object.fromEntries(roster.map((e) => [e.studentId, getRecord(S, cid, date, e.studentId)]));
   let v = 0;
@@ -344,6 +354,11 @@ export function SessionView({ admin = false }: { admin?: boolean }) {
             <button className="ghost" onClick={copySummary}>
               העתקת סיכום לוואטסאפ
             </button>
+            {seesParents && n > 0 && (
+              <button className="ghost" onClick={() => setParentsDlg(true)}>
+                טלפונים של ההורים
+              </button>
+            )}
           </div>
           <div className="snote">
             {ses?.note && (
@@ -409,6 +424,15 @@ export function SessionView({ admin = false }: { admin?: boolean }) {
                               );
                             })}
                           </span>
+                        )}
+                        {seesParents && (e.st.phone || e.st.mother) && (
+                          <button
+                            className="link"
+                            aria-label={`טלפון ההורים של ${e.st.name}`}
+                            onClick={() => setParentOf(sid)}
+                          >
+                            ☎ הורים
+                          </button>
                         )}
                         {!showNote && (
                           <button className="link" onClick={() => setOpenNotes(new Set(openNotes).add(sid))}>
@@ -477,6 +501,16 @@ export function SessionView({ admin = false }: { admin?: boolean }) {
 
       {noteDlg && <SessionNoteModal cid={cid} date={date} onClose={() => setNoteDlg(false)} />}
       {copyText && <CopyFallbackModal text={copyText} onClose={() => setCopyText(null)} />}
+      {parentOf && S.students[parentOf] && (
+        <ParentModal st={S.students[parentOf]} course={c.name} onClose={() => setParentOf(null)} />
+      )}
+      {parentsDlg && (
+        <ParentsListModal
+          students={roster.filter((e) => e.active).map((e) => e.st)}
+          course={c.name}
+          onClose={() => setParentsDlg(false)}
+        />
+      )}
     </>
   );
 }

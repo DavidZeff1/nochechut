@@ -16,7 +16,7 @@ import {
   weekBoard,
 } from './stats';
 import type { DataState } from './types';
-import { parentText, reminderText, waHref, waNumber } from './whatsapp';
+import { parentHelloText, parentsListText, parentText, reminderText, waHref, waNumber } from './whatsapp';
 
 describe('dates', () => {
   it('moves across month and year boundaries', () => {
@@ -142,6 +142,17 @@ describe('stats', () => {
 });
 
 describe('whatsapp links', () => {
+  it('greets a parent from the course screen and lists the parents of a course', () => {
+    expect(parentHelloText('רינה כהן', 'שחמט')).toBe('שלום רינה, כאן מחוג שחמט בגרעין אומץ עכו. ');
+    expect(parentHelloText(undefined, 'שחמט')).toMatch(/^שלום, /);
+    expect(
+      parentsListText('שחמט', [
+        { name: 'נועה', mother: 'רינה', phone: '0501234567' },
+        { name: 'איתי', phone: '' },
+      ]),
+    ).toBe('טלפונים של ההורים – שחמט\nנועה · רינה · 050-123-4567\nאיתי · אין טלפון');
+  });
+
   it('turns Israeli numbers into WhatsApp numbers', () => {
     expect(waNumber('054-123-4567')).toBe('972541234567');
     expect(waNumber('+972 54 123 4567')).toBe('972541234567');

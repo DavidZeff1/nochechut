@@ -2283,3 +2283,37 @@ a.wa:hover {
   align-items: center;
   gap: 8px;
 }
+
+/* parent contacts (course screen) */
+.pc-one p {
+  margin: 0 0 10px;
+}
+.pc-act {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.pc-act a.tel {
+  direction: ltr;
+  white-space: nowrap;
+}
+.pc-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+.pc-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.pc-list li:last-child {
+  border-bottom: 0;
+}
