@@ -16,6 +16,7 @@ import {
   weekBoard,
 } from './stats';
 import type { DataState } from './types';
+import { linkedInstructorNames } from './instructors';
 import { parentHelloText, parentsListText, parentText, reminderText, waHref, waNumber } from './whatsapp';
 
 describe('dates', () => {
@@ -138,6 +139,30 @@ describe('stats', () => {
     expect(courseStats(X, 'c1')).toMatchObject({ v: 3, x: 2, held: 2, last: '2026-11-17', active: 2, pct: 60 });
     expect(studentStats(X, 'c1', 'a')).toMatchObject({ v: 2, x: 1, pct: 67 });
     expect(studentStats(X, 'c1', 'b').items).toHaveLength(2);
+  });
+});
+
+describe('linking an account to its instructor name', () => {
+  const course = (instructors: string[], archived = false) =>
+    ({ name: 'x', day: 0, time: '', instructors, archived, order: 0 }) as DataState['courses'][string];
+  const S = {
+    courses: { a: course(['ירון']), b: course(['ליאת כהן']), c: course(['ישנה'], true) },
+    instructors: {
+      y: { name: 'ירון', email: 'Yaron@x.com ' },
+      l: { name: 'ליאת כהן', email: 'liat@x.com' },
+      n: { name: 'נופר', email: '' },
+    },
+  };
+  it('links by name, by email, or not at all', () => {
+    expect(linkedInstructorNames(S, { email: 'new@x.com', instructorName: 'ירון' })).toEqual(['ירון']);
+    expect(linkedInstructorNames(S, { email: 'yaron@x.com' })).toEqual(['ירון']);
+    expect(linkedInstructorNames(S, { email: 'other@x.com' })).toEqual([]);
+  });
+  it('never links an account and a profile that both lack an email', () => {
+    expect(linkedInstructorNames(S, { email: '' })).toEqual([]);
+  });
+  it('puts the name that teaches a course first', () => {
+    expect(linkedInstructorNames(S, { email: 'liat@x.com', instructorName: 'ישנה' })).toEqual(['ליאת כהן', 'ישנה']);
   });
 });
 

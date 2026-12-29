@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../auth/AuthContext';
 import { useData } from '../data/DataContext';
 import { DAYS, dm, longDate, parseISO, today } from '../lib/dates';
+import { linkedInstructorNames } from '../lib/instructors';
 import { activeCourses, allInstructors, countMarks, courseStats, getRecord, rosterFor, sessId } from '../lib/stats';
 import type { CourseWithId } from '../lib/types';
 import { InstructorNames } from '../ui/Avatar';
@@ -75,10 +76,14 @@ function CourseCard({ c }: { c: CourseWithId }) {
 export function Home() {
   const { S } = useData();
   const auth = useAuth();
-  const profileName = auth.status === 'ready' ? auth.profile.instructorName || '' : '';
+  const profileName = auth.status === 'ready' ? linkedInstructorNames(S, auth.profile)[0] || '' : '';
   // An instructor whose account is linked to a name sees their own courses without choosing.
   const locked = auth.status === 'ready' && auth.profile.role !== 'admin' && !!profileName;
-  const [me, setMe] = useState(() => (locked ? profileName : readMe() || profileName));
+  const [picked, setPicked] = useState(
+    () => readMe() || (auth.status === 'ready' ? auth.profile.instructorName || '' : ''),
+  );
+  // Worked out on every render: the instructor profiles can arrive after the courses.
+  const me = locked ? profileName : picked;
   const [showAll, setShowAll] = useState(false);
   const names = allInstructors(S);
   const all = activeCourses(S);
@@ -128,7 +133,7 @@ export function Home() {
               id="meSel"
               value={me}
               onChange={(e) => {
-                setMe(e.target.value);
+                setPicked(e.target.value);
                 setShowAll(false);
                 try {
                   localStorage.setItem(ME_KEY, e.target.value);

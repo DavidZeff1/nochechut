@@ -129,6 +129,23 @@ test.describe('instructor', () => {
     ).toBeVisible();
   });
 
+  test('an email on the instructor profile links the account to its classes', async ({ page }) => {
+    // מיכל teaches c02; giving her profile this account's email makes c02 the account's class too.
+    await open(page, '/course/c02');
+    await expect(rows(page).first()).toBeVisible();
+    const phones = page.getByRole('button', { name: /^טלפון ההורים של/ });
+    await expect(phones).toHaveCount(0);
+    await page.evaluate(() => localStorage.setItem('demo-role', 'admin'));
+    await page.goto('/admin/instructors');
+    await page.getByRole('button', { name: 'עריכת הפרטים של מיכל' }).click();
+    await page.getByRole('dialog').getByLabel('מייל').fill('instructor@demo.local');
+    await page.getByRole('dialog').getByRole('button', { name: 'שמירה' }).click();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await page.evaluate(() => localStorage.setItem('demo-role', 'instructor'));
+    await page.goto('/course/c02');
+    await expect(phones.first()).toBeVisible();
+  });
+
   test('old hash links still work', async ({ page }) => {
     await open(page, '/#course-c02');
     await expect(page).toHaveURL(/\/course\/c02$/);

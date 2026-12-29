@@ -17,6 +17,7 @@ import {
   parseISO,
   today,
 } from '../lib/dates';
+import { linkedInstructorNames } from '../lib/instructors';
 import { courseSessions, getRecord, heldDates, lastClassDay, rosterFor, sessId, sessionSummary } from '../lib/stats';
 import type { Mark } from '../lib/types';
 import { CourseImage } from '../ui/CourseImage';
@@ -221,13 +222,13 @@ export function SessionView({ admin = false }: { admin?: boolean }) {
     );
 
   const readOnly = auth.status !== 'ready';
-  // Parents' phone numbers: admins, and instructors whose account is linked to one of this
-  // course's instructors. Others (a substitute, an unlinked account) don't see them.
-  const myName = auth.status === 'ready' ? auth.profile.instructorName || '' : '';
+  // Parents' phone numbers: admins, and instructors whose account is linked (by name or email)
+  // to one of this course's instructors. Others (a substitute, an unlinked account) don't see them.
+  const myNames = auth.status === 'ready' ? linkedInstructorNames(S, auth.profile) : [];
   const seesParents =
     admin ||
     (auth.status === 'ready' && auth.profile.role === 'admin') ||
-    (!!myName && (c.instructors || []).includes(myName));
+    myNames.some((name) => (c.instructors || []).includes(name));
   const ses = S.sessions[sessId(cid, date)];
   const recs = Object.fromEntries(roster.map((e) => [e.studentId, getRecord(S, cid, date, e.studentId)]));
   let v = 0;
