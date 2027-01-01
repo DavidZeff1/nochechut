@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import type { AuthUser, Backend, DemoView } from '../data/backend';
 import type { Invite } from '../lib/types';
 import { RequestAccessForm } from './AccessRequest';
+import { emailLinkErrorText, googleErrorText } from './signInError';
 
 /** Demo build only: switch views from the screens that have no header. */
 export function DemoSwitch({ backend, value }: { backend: Backend; value: DemoView }) {
@@ -48,8 +49,9 @@ export function SignIn({ backend }: { backend: Backend }) {
             setMsg('');
             try {
               await backend.signInWithGoogle();
-            } catch {
-              setMsg('הכניסה עם Google לא הושלמה. נסו שוב.');
+            } catch (e) {
+              console.error(e);
+              setMsg(googleErrorText(e, navigator.userAgent, window.location.host));
             } finally {
               setBusy(false);
             }
@@ -67,8 +69,9 @@ export function SignIn({ backend }: { backend: Backend }) {
             try {
               await backend.sendSignInLink(email.trim().toLowerCase());
               setMsg(`שלחנו קישור כניסה אל ${email}. פתחו אותו מהטלפון הזה.`);
-            } catch {
-              setMsg('שליחת הקישור נכשלה. נסו שוב.');
+            } catch (e) {
+              console.error(e);
+              setMsg(emailLinkErrorText(e));
             } finally {
               setBusy(false);
             }

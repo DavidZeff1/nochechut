@@ -42,9 +42,9 @@ describe('dates', () => {
 
 describe('format', () => {
   it('normalises Israeli phone numbers', () => {
-    expect(normPhone('+972 54-523-5567')).toBe('0545235567');
-    expect(telHref('054-523 5567')).toBe('tel:0545235567');
-    expect(fmtPhone('0545235567')).toBe('054-523-5567');
+    expect(normPhone('+972 54-123-4567')).toBe('0541234567');
+    expect(telHref('054-123 4567')).toBe('tel:0541234567');
+    expect(fmtPhone('0541234567')).toBe('054-123-4567');
   });
   it('splits instructor lists', () => {
     expect(splitInstructors('שרית, מיכל ,  ')).toEqual(['שרית', 'מיכל']);

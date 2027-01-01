@@ -43,8 +43,11 @@ service cloud.firestore {
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
       // First sign-in: copy your own invite into your profile, with the invited role only.
+      // The email must be verified (Google and email links always are): otherwise anyone could
+      // register an invited person's address with a password and take their role.
       allow create: if signedIn() && request.auth.uid == uid
         && request.auth.token.email != null
+        && request.auth.token.email_verified == true
         && exists(invitePath())
         && request.resource.data.role == get(invitePath()).data.role
         && request.resource.data.email == myEmail();

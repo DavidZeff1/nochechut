@@ -52,6 +52,7 @@ test.describe('instructor', () => {
 
   test('adds a walk-in student who is marked as arrived', async ({ page }) => {
     await open(page, '/course/c06');
+    await expect(rows(page).first()).toBeVisible(); // count() doesn't wait for the page
     const before = await rows(page).count();
     await page.getByRole('button', { name: '+ הוספת תלמיד/ה שלא ברשימה' }).click();
     await page.getByLabel('שם התלמיד/ה *').fill('תלמידה חדשה');
@@ -144,6 +145,39 @@ test.describe('instructor', () => {
     await page.evaluate(() => localStorage.setItem('demo-role', 'instructor'));
     await page.goto('/course/c02');
     await expect(phones.first()).toBeVisible();
+  });
+
+  test('a note typed just before leaving the page is saved', async ({ page }) => {
+    await open(page, '/course/c03');
+    const row = rows(page)
+      .filter({ hasNot: page.getByRole('textbox') })
+      .first();
+    const name = (await row.locator('.nm').innerText()).trim();
+    await row.getByRole('button', { name: '+ הערה' }).click();
+    await rows(page).filter({ hasText: name }).getByRole('textbox').fill('יצאתי מהר');
+    // Straight away, without leaving the field first (as with the phone's back button).
+    await page.evaluate(() => (document.querySelector('a[href="/"]') as HTMLElement).click());
+    await expect(rows(page)).toHaveCount(0);
+    await page.goto('/course/c03');
+    await expect(rows(page).filter({ hasText: name }).getByRole('textbox')).toHaveValue('יצאתי מהר');
+  });
+
+  test('a dialog keeps the focus where it is when new data arrives behind it', async ({ page }) => {
+    await open(page, '/course/c03');
+    const row = rows(page)
+      .filter({ hasNot: page.getByRole('textbox') })
+      .first();
+    const name = (await row.locator('.nm').innerText()).trim();
+    await row.getByRole('button', { name: '+ הערה' }).click();
+    await rows(page).filter({ hasText: name }).getByRole('textbox').fill('הערה שנשמרת ברקע');
+    await page.getByRole('button', { name: /הערה למפגש כולו|עריכת הערת המפגש/ }).click();
+    const cancel = page.getByRole('dialog').getByRole('button', { name: 'ביטול' });
+    await expect(page.getByRole('dialog').getByRole('textbox')).toBeFocused();
+    await cancel.focus();
+    // The note behind the dialog saves itself, which redraws the page.
+    await page.waitForFunction(() => (localStorage.getItem('demo-db-v1') || '').includes('הערה שנשמרת ברקע'));
+    await page.waitForTimeout(300);
+    await expect(cancel).toBeFocused();
   });
 
   test('old hash links still work', async ({ page }) => {

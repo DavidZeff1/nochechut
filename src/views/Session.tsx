@@ -100,12 +100,27 @@ function NoteInput({
   const [v, setV] = useState(value);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const latest = useRef(value);
+  /** The save that is waiting for a pause in typing. */
+  const pending = useRef<(() => void) | null>(null);
+  const flush = () => {
+    clearTimeout(timer.current);
+    const save = pending.current;
+    pending.current = null;
+    save?.();
+  };
   useEffect(() => {
     // Accept outside changes only while the user is not typing.
     if (document.activeElement?.id !== `n-${sid}`) setV(value);
     latest.current = value;
   }, [value, sid]);
-  useEffect(() => () => clearTimeout(timer.current), []);
+  // Leaving the page before the pause is over saves the note instead of dropping it.
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      pending.current?.();
+    },
+    [],
+  );
   return (
     <div className="note">
       <input
@@ -116,11 +131,13 @@ function NoteInput({
         onChange={(e) => {
           const nv = e.target.value;
           setV(nv);
-          clearTimeout(timer.current);
-          timer.current = setTimeout(() => {
+          pending.current = () => {
             if (nv.trim() !== latest.current) actions.setNote(cid, date, sid, nv.trim());
-          }, 800);
+          };
+          clearTimeout(timer.current);
+          timer.current = setTimeout(flush, 800);
         }}
+        onBlur={flush}
       />
     </div>
   );

@@ -22,7 +22,7 @@ const data: ExportData = {
     c1_20261130: { courseId: 'c1', date: '2026-11-30', records: { s1: { s: 'v', n: '' } } },
     c2_20261201: { courseId: 'c2', date: '2026-12-01', records: {} }, // opened and left empty
   },
-  instructors: { sara: { name: 'שרה', phone: '0537220513', email: 'sara@example.com' } },
+  instructors: { sara: { name: 'שרה', phone: '0501112222', email: 'sara@example.com' } },
   users: { u1: { role: 'instructor', email: 'sara@example.com', instructorName: 'שרה' } },
   invites: { 'yaron@example.com': { role: 'instructor', instructorName: 'ירון' } },
 };
@@ -71,7 +71,7 @@ describe('buildTabs', () => {
   it('instructors: only from active courses and profiles, with app access', () => {
     const rows = tab('מדריכים');
     expect(rows.slice(1).map((r) => r[0])).toEqual(['ירון', 'שרה']);
-    expect(rows[2]).toEqual(['שרה', '053-722-0513', 'sara@example.com', 'פסנתר', 1, 'פעיל/ה']);
+    expect(rows[2]).toEqual(['שרה', '050-111-2222', 'sara@example.com', 'פסנתר', 1, 'פעיל/ה']);
     expect(rows[1][5]).toBe('הוזמן/ה, עוד לא נכנס/ה');
   });
 

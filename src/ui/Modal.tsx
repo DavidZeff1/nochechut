@@ -3,19 +3,29 @@ import { createPortal } from 'react-dom';
 
 export function Modal({ title, onClose, children }: { title: ReactNode; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
+  // Once per opening. Callers pass a new onClose on every render, and the page behind redraws
+  // whenever data arrives; that must not move the focus while someone is typing here.
   useEffect(() => {
     const prev = document.activeElement as HTMLElement | null;
     const first = ref.current?.querySelector<HTMLElement>(
       'input:not([type=checkbox]):not([type=hidden]), textarea, select, button',
     );
-    setTimeout(() => first?.focus(), 30);
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const box = ref.current;
+    const timer = setTimeout(() => {
+      if (!box?.contains(document.activeElement)) first?.focus();
+    }, 30);
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close.current();
     addEventListener('keydown', onKey);
     return () => {
+      clearTimeout(timer);
       removeEventListener('keydown', onKey);
       prev?.focus?.({ preventScroll: true });
     };
-  }, [onClose]);
+  }, []);
   // Rendered at the end of <body>, so a dialog opened from the header does not inherit its styles.
   return createPortal(
     <div className="scrim" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>

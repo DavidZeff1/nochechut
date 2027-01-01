@@ -117,6 +117,7 @@ test.describe('end-to-end flows', () => {
     await page.locator('tbody tr').first().click();
     await expect(page).toHaveURL(/\/admin\/student\//);
     const cards = page.locator('.scard');
+    await expect(cards.first()).toBeVisible(); // count() doesn't wait for the page
     const before = await cards.count();
 
     await page.getByRole('button', { name: 'עריכת פרטים' }).click();
