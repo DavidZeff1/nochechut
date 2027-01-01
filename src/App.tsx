@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { AdminOnly } from './auth/AccessRequest';
 import { AuthProvider, useAuth } from './auth/AuthContext';
-import { NoAccess, SignIn } from './auth/SignIn';
+import { AccessCheckFailed, NoAccess, SignIn } from './auth/SignIn';
 import type { Backend } from './data/backend';
 import { DataProvider, useData } from './data/DataContext';
 import { createFirebaseBackend } from './data/firebaseBackend';
@@ -89,6 +89,8 @@ function Gate({ backend }: { backend: Backend }) {
     );
   if (auth.status === 'loading') return <div className="empty">טוען…</div>;
   if (auth.status === 'signedOut') return <SignIn backend={backend} />;
+  if (auth.status === 'failed')
+    return <AccessCheckFailed backend={backend} user={auth.user} code={auth.code} retry={auth.retry} />;
   if (auth.status === 'noAccess') return <NoAccess backend={backend} user={auth.user} />;
   return (
     <DataProvider backend={backend}>

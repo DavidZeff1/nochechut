@@ -39,6 +39,8 @@ export interface Backend {
 
   // auth
   onAuth(cb: (user: AuthUser | null) => void): Unsubscribe;
+  /** Loads what the Google window needs, so that pressing the button opens it at once (Firebase only). */
+  prepareGoogleSignIn?(): Promise<void>;
   signInWithGoogle(): Promise<void>;
   sendSignInLink(email: string): Promise<void>;
   completeSignInLink(): Promise<boolean>;

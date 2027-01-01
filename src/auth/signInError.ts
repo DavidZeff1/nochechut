@@ -1,6 +1,6 @@
 /** Says why a sign-in failed and what to do about it, instead of one sentence for every cause. */
 
-const codeOf = (e: unknown) =>
+export const codeOf = (e: unknown) =>
   typeof e === 'object' && e !== null && 'code' in e
     ? String((e as { code: unknown }).code).replace(/^auth\//, '')
     : '';
@@ -15,6 +15,9 @@ export function googleErrorText(e: unknown, ua: string, host: string) {
   const code = codeOf(e);
   const tail = code ? ` (קוד: ${code})` : '';
   if (code === 'network-request-failed') return `אין חיבור לאינטרנט, או שהרשת חוסמת את Google. נסו שוב.${tail}`;
+  // Firebase's helper from apis.google.com did not load.
+  if (code === 'internal-error')
+    return `לא הצלחנו לטעון את הכניסה של Google. אם יש בדפדפן חוסם פרסומות, כבו אותו לאתר הזה ונסו שוב. ${USE_EMAIL}${tail}`;
   if (code === 'unauthorized-domain')
     return `הכתובת ${host} לא מאושרת לכניסה. פתחו את הכתובת הרגילה של האפליקציה.${tail}`;
   if (code === 'user-disabled') return `החשבון הזה חסום. פנו למנהל/ת.${tail}`;
@@ -26,6 +29,16 @@ export function googleErrorText(e: unknown, ua: string, host: string) {
   if (code === 'popup-closed-by-user' || code === 'cancelled-popup-request' || code === 'user-cancelled')
     return `החלון של Google נסגר לפני שהכניסה הסתיימה. לחצו שוב, בחרו חשבון וחכו שהחלון ייסגר לבד. ${USE_EMAIL}${tail}`;
   return `הכניסה עם Google לא הושלמה. נסו שוב. ${USE_EMAIL}${tail}`;
+}
+
+/** For the link in the email, once it was opened. */
+export function completeLinkErrorText(e: unknown) {
+  const code = codeOf(e);
+  const tail = code ? ` (קוד: ${code})` : '';
+  if (code === 'network-request-failed') return `אין חיבור לאינטרנט. פתחו שוב את הקישור מהמייל.${tail}`;
+  if (code === 'invalid-email' || code === 'missing-email')
+    return `כתובת המייל לא תואמת לקישור. פתחו שוב את הקישור והקלידו את הכתובת שאליה הוא נשלח.${tail}`;
+  return `הקישור פג תוקף או כבר נוצל. בקשו קישור חדש.${tail}`;
 }
 
 export function emailLinkErrorText(e: unknown) {

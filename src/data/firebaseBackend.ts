@@ -102,6 +102,16 @@ export function createFirebaseBackend(): Backend {
       onAuthStateChanged(auth, (u) =>
         cb(u ? { uid: u.uid, email: (u.email || '').toLowerCase(), displayName: u.displayName || undefined } : null),
       ),
+    // On computers Firebase loads its sign-in helper only after the button is pressed. On a slow
+    // connection the window then opens seconds later, and browsers block windows that open long
+    // after the press. There is no public call for loading it early; if this internal one ever
+    // disappears, signing in still works as before.
+    async prepareGoogleSignIn() {
+      await auth.authStateReady();
+      const resolver = (auth as unknown as { _popupRedirectResolver?: { _initialize?(a: unknown): Promise<unknown> } })
+        ._popupRedirectResolver;
+      await resolver?._initialize?.(auth);
+    },
     async signInWithGoogle() {
       await signInWithPopup(auth, new GoogleAuthProvider());
     },

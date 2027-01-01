@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import type { AuthUser, Backend, DemoView } from '../data/backend';
 import type { Invite } from '../lib/types';
 import { RequestAccessForm } from './AccessRequest';
-import { emailLinkErrorText, googleErrorText } from './signInError';
+import { completeLinkErrorText, emailLinkErrorText, googleErrorText } from './signInError';
 
 /** Demo build only: switch views from the screens that have no header. */
 export function DemoSwitch({ backend, value }: { backend: Backend; value: DemoView }) {
@@ -26,13 +26,29 @@ export function DemoSwitch({ backend, value }: { backend: Backend; value: DemoVi
   );
 }
 
+/** How long to hold the Google button while its helper loads; after that, let people try anyway. */
+const PREPARE_MAX_MS = 8000;
+
 export function SignIn({ backend }: { backend: Backend }) {
   const [email, setEmail] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  const [preparing, setPreparing] = useState(!!backend.prepareGoogleSignIn);
 
   useEffect(() => {
-    backend.completeSignInLink().catch(() => setMsg('הקישור פג תוקף או כבר נוצל. בקשו קישור חדש.'));
+    backend.completeSignInLink().catch((e) => {
+      console.error(e);
+      setMsg(completeLinkErrorText(e));
+    });
+  }, [backend]);
+
+  useEffect(() => {
+    if (!backend.prepareGoogleSignIn) return;
+    const ready = () => setPreparing(false);
+    const timer = setTimeout(ready, PREPARE_MAX_MS);
+    // If it fails, pressing the button loads it again and reports the error.
+    backend.prepareGoogleSignIn().then(ready, ready);
+    return () => clearTimeout(timer);
   }, [backend]);
 
   return (
@@ -43,7 +59,7 @@ export function SignIn({ backend }: { backend: Backend }) {
         <p className="muted">כניסה למדריכים ולצוות גרעין אומץ עכו</p>
         <button
           className="pri wide"
-          disabled={busy}
+          disabled={busy || preparing}
           onClick={async () => {
             setBusy(true);
             setMsg('');
@@ -57,7 +73,7 @@ export function SignIn({ backend }: { backend: Backend }) {
             }
           }}
         >
-          כניסה עם Google
+          {preparing ? 'טוען…' : 'כניסה עם Google'}
         </button>
         <div className="or">או קישור כניסה למייל</div>
         <form
@@ -101,6 +117,43 @@ export function SignIn({ backend }: { backend: Backend }) {
         </Link>
       </div>
       <DemoSwitch backend={backend} value="signedOut" />
+    </div>
+  );
+}
+
+/** Signed in, but the check of what this account may do did not go through (usually the connection). */
+export function AccessCheckFailed({
+  backend,
+  user,
+  code,
+  retry,
+}: {
+  backend: Backend;
+  user: AuthUser;
+  code: string;
+  retry: () => void;
+}) {
+  useEffect(() => {
+    addEventListener('online', retry);
+    return () => removeEventListener('online', retry);
+  }, [retry]);
+  return (
+    <div className="signin">
+      <div className="panel signin-card">
+        <img src="/logo.webp" alt="" className="signin-logo" />
+        <h1>הכניסה לא הושלמה</h1>
+        <p>
+          נכנסתם בתור <b dir="ltr">{user.email}</b>, אבל לא הצלחנו לבדוק את ההרשאה שלכם. בדקו את החיבור לאינטרנט ונסו
+          שוב.
+        </p>
+        {code && <p className="small">קוד: {code}</p>}
+        <button className="pri wide" onClick={retry}>
+          ניסיון נוסף
+        </button>
+        <button className="ghost" onClick={() => backend.signOut()}>
+          יציאה והחלפת חשבון
+        </button>
+      </div>
     </div>
   );
 }
